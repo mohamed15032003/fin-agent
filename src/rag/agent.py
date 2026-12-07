@@ -15,6 +15,7 @@ import os
 
 from langchain.agents import create_agent
 from langchain_groq import ChatGroq
+from groq import APIConnectionError, APIStatusError
 from langgraph.errors import GraphRecursionError
 
 from src.rag.tools.ratios import compute_ratios
@@ -82,6 +83,12 @@ _model = ChatGroq(
 # du graphe (modèle puis outil) : 8 étapes laissent environ 3 appels d'outils.
 AGENT_CONFIG = {"recursion_limit": 8}
 
+QUOTA_MESSAGE = (
+    "⏳ La démo utilise l'offre gratuite de Groq, dont le quota est atteint pour "
+    "le moment. Réessaie dans une minute ; si le message persiste, le quota du "
+    "jour est épuisé et la démo refonctionnera demain."
+)
+
 LIMIT_MESSAGE = (
     "Je n'ai pas trouvé l'information de façon fiable dans les rapports indexés "
     "après plusieurs recherches. Reformule la question avec le terme exact du "
@@ -100,6 +107,14 @@ def answer(question: str) -> str:
         result = _agent.invoke({"messages": [{"role": "user", "content": question}]}, config=AGENT_CONFIG)
     except GraphRecursionError:
         return LIMIT_MESSAGE
+    except APIStatusError as exc:
+        # Quota du free tier Groq (429 par minute ou par jour, 413) : un message
+        # clair plutôt qu'une trace d'erreur dans l'interface de démo.
+        if exc.status_code in (413, 429):
+            return QUOTA_MESSAGE
+        return f"Le service de génération (Groq) a renvoyé une erreur {exc.status_code}. Réessaie dans un instant."
+    except APIConnectionError:
+        return "Impossible de joindre le service de génération (Groq). Vérifie la connexion et réessaie."
     return result["messages"][-1].content
 
 
