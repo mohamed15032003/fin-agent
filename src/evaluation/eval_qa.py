@@ -198,28 +198,63 @@ def eval_tools() -> dict:
 # 3. Agent de bout en bout (appels Groq)
 # ---------------------------------------------------------------------------
 
-def eval_agent(golden: list[dict], pause: float = 2.0) -> dict:
-    from src.rag.agent import _agent
+RATE_LIMIT_RETRIES = 3
+RATE_LIMIT_WAIT_S = 60
+
+
+def eval_agent(golden: list[dict], pause: float = 6.0) -> dict:
+    from langgraph.errors import GraphRecursionError
+
+    from src.rag.agent import AGENT_CONFIG, LIMIT_MESSAGE, _agent
 
     rows = []
     for item in golden:
-        start = time.perf_counter()
-        try:
-            result = _agent.invoke({"messages": [{"role": "user", "content": item["question"]}]})
-            messages = result["messages"]
-            answer = messages[-1].content
-            tools = [tc["name"] for m in messages for tc in (getattr(m, "tool_calls", None) or [])]
-        except Exception as exc:  # quota Groq, réseau... on note l'échec et on continue
-            answer, tools = f"ERREUR: {exc}", []
+        # Quota "tokens par minute" du free tier Groq (erreur 429) : on attend que
+        # la fenêtre d'une minute se libère puis on réessaie. On mesure la qualité
+        # de l'agent, pas le quota ; la latence ne compte que la tentative réussie.
+        for attempt in range(1 + RATE_LIMIT_RETRIES):
+            start = time.perf_counter()
+            try:
+                result = _agent.invoke(
+                    {"messages": [{"role": "user", "content": item["question"]}]}, config=AGENT_CONFIG
+                )
+                messages = result["messages"]
+                answer = messages[-1].content
+                tools = [tc["name"] for m in messages for tc in (getattr(m, "tool_calls", None) or [])]
+                break
+            except GraphRecursionError:  # garde-fou de l'agent : compte comme une mauvaise réponse
+                answer, tools = LIMIT_MESSAGE, ["(limite d'appels atteinte)"]
+                break
+            except Exception as exc:  # quota Groq, réseau... on note l'échec et on continue
+                answer, tools = f"ERREUR API: {type(exc).__name__}: {exc}", []
+                if "tokens per day" in str(exc):
+                    # Quota du JOUR épuisé : attendre une minute ne sert à rien.
+                    print("  !! Quota Groq du jour épuisé (TPD) : arrêt de l'évaluation de l'agent.")
+                    print("     Réessaie demain, ou avec un autre modèle : GROQ_MODEL=openai/gpt-oss-20b")
+                    raise SystemExit(1)
+                if "429" in str(exc) and attempt < RATE_LIMIT_RETRIES:
+                    print(f"  ... {item['id']} : quota Groq atteint (429), attente {RATE_LIMIT_WAIT_S} s")
+                    time.sleep(RATE_LIMIT_WAIT_S)
+                    continue
+                break
         latency = time.perf_counter() - start
         correct = answer_is_correct(answer, item["expected"])
         rows.append((item["id"], item["question"], correct, item["expected_tool"] in tools,
                      ", ".join(tools) or "-", latency, answer))
-        print(f"  [{'OK ' if correct else 'KO '}] {item['id']} ({latency:.1f}s) outils={tools}")
+        status = "ERR" if answer.startswith("ERREUR API") else ("OK " if correct else "KO ")
+        print(f"  [{status}] {item['id']} ({latency:.1f}s) outils={tools}")
+        if status != "OK ":
+            print("        -> " + " ".join(answer.split())[:220])
         time.sleep(pause)  # limite de débit du free tier Groq
 
     n = len(rows)
+    errors = sum(1 for r in rows if r[6].startswith("ERREUR API"))
+    answered = [r for r in rows if not r[6].startswith("ERREUR API")]
     metrics = {
+        "api_errors": errors / n,
+        # Précision calculée seulement sur les questions où l'API a répondu :
+        # une erreur 429 (quota Groq) ne dit rien de la qualité de l'agent.
+        "answer_accuracy_when_answered": (sum(r[2] for r in answered) / len(answered)) if answered else 0.0,
         "answer_accuracy": sum(r[2] for r in rows) / n,
         "tool_choice_accuracy": sum(r[3] for r in rows) / n,
         "mean_latency_s": sum(r[5] for r in rows) / n,
@@ -241,6 +276,7 @@ def write_report(golden: list[dict], results: dict) -> str:
         f"sur {len(golden)} questions de référence (`src/evaluation/golden_set.json`)._",
         "",
         f"Modèle d'embeddings : `{EMBEDDING_MODEL}` (collection `{COLLECTION_NAME}`).",
+        f"Modèle LLM (agent) : `{os.environ.get('GROQ_MODEL', 'openai/gpt-oss-120b')}`.",
         "",
         "## Synthèse",
         "",
@@ -266,9 +302,11 @@ def write_report(golden: list[dict], results: dict) -> str:
 
     if "agent" in results:
         lines += ["", "## Agent de bout en bout (Groq)", "",
-                  "| ID | Réponse correcte | Bon outil | Outils appelés | Latence |", "|---|---|---|---|---|"]
-        for qid, _q, correct, tool_ok, tools, latency, _a in results["agent"]["rows"]:
-            lines.append(f"| {qid} | {'✅' if correct else '❌'} | {'✅' if tool_ok else '❌'} | {tools} | {latency:.1f} s |")
+                  "| ID | Réponse correcte | Bon outil | Outils appelés | Latence | Réponse (début) |", "|---|---|---|---|---|---|"]
+        for qid, _q, correct, tool_ok, tools, latency, answer in results["agent"]["rows"]:
+            mark = "⚠️ API" if answer.startswith("ERREUR API") else ("✅" if correct else "❌")
+            short = " ".join(answer.split())[:120].replace("|", "/")
+            lines.append(f"| {qid} | {mark} | {'✅' if tool_ok else '❌'} | {tools} | {latency:.1f} s | {short} |")
 
     path = REPORT_PATH.with_name(f"evaluation_results_{MODEL_SLUG}.md")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -281,9 +319,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Évaluation de FinAgent")
     parser.add_argument("--agent", action="store_true", help="inclure l'agent de bout en bout (appels Groq)")
     parser.add_argument("--only", choices=["retrieval", "tools", "agent"], help="ne lancer qu'un niveau")
+    parser.add_argument("--ids", help="ne lancer que ces questions, ex: Q05,Q06,Q09 (moins d'appels Groq)")
+    parser.add_argument("--pause", type=float, default=6.0, help="pause entre deux questions de l'agent (s)")
     args = parser.parse_args()
 
     golden = json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))
+    if args.ids:
+        wanted = {i.strip().upper() for i in args.ids.split(",")}
+        golden = [g for g in golden if g["id"] in wanted]
     levels = [args.only] if args.only else ["retrieval", "tools"] + (["agent"] if args.agent else [])
 
     if "agent" in levels and not os.environ.get("GROQ_API_KEY"):
@@ -297,7 +340,7 @@ def main() -> None:
         elif level == "tools":
             results[level] = eval_tools()
         else:
-            results[level] = eval_agent(golden)
+            results[level] = eval_agent(golden, pause=args.pause)
         for name, value in results[level]["metrics"].items():
             print(f"  {name:22s} {value:.3f}")
 

@@ -19,7 +19,7 @@ load_dotenv()
 client = Groq(api_key=os.environ.get("GROQ_API_KEY"))
 # llama-3.3-70b-versatile a ete retire par Groq le 16 aout 2026 ; remplacement
 # officiellement recommande par Groq (voir console.groq.com/docs/deprecations).
-MODEL = "openai/gpt-oss-120b"
+MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")  # voir src/rag/agent.py
 
 
 @tool
@@ -52,5 +52,6 @@ def summarize_risks(query: str, company: str = "") -> str:
             },
             {"role": "user", "content": context},
         ],
+        max_tokens=1024,  # même raison que dans src/rag/agent.py (quota TPM de Groq)
     )
     return completion.choices[0].message.content

@@ -15,6 +15,7 @@ import os
 
 from langchain.agents import create_agent
 from langchain_groq import ChatGroq
+from langgraph.errors import GraphRecursionError
 
 from src.rag.tools.ratios import compute_ratios
 from src.rag.tools.inconsistency_detector import detect_inconsistencies
@@ -23,7 +24,10 @@ from src.rag.tools.context import get_context
 
 # llama-3.3-70b-versatile a ete retire par Groq le 16 aout 2026 ; remplacement
 # officiellement recommande par Groq (voir console.groq.com/docs/deprecations).
-MODEL = "openai/gpt-oss-120b"
+# Modèle configurable (variable GROQ_MODEL, dans .env ou les Secrets Streamlit) :
+# chaque modèle Groq a son propre quota gratuit par jour. Si celui de
+# gpt-oss-120b est épuisé, GROQ_MODEL=openai/gpt-oss-20b permet de continuer.
+MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
 
 SYSTEM_PROMPT = """Tu es un assistant d'analyse financière. Réponds uniquement
 à partir des rapports financiers indexés, jamais de connaissances générales.
@@ -39,12 +43,40 @@ d'entreprise ou de société précis, renseigne le paramètre company de
 l'outil choisi pour restreindre la recherche au rapport de cette seule
 entreprise.
 
+Appelle l'outil de recherche de contexte au plus 2 fois par question, en
+reformulant avec les termes exacts d'un état financier (ex: « total des
+actifs », « bilan »). Si l'information reste introuvable, dis-le.
+
 Devise : reprends la devise exactement comme elle apparaît dans le rapport.
 Les sociétés cotées à la Bourse de Tunis (BVMT) publient en dinars tunisiens :
 écris « dinars » ou « TND », jamais « DZD » (dinar algérien) ni une autre
 devise que le rapport ne mentionne pas."""
 
-_model = ChatGroq(model=MODEL, api_key=os.environ.get("GROQ_API_KEY"))
+# max_tokens borne la réponse. Sans cette limite, Groq réserve la taille de
+# réponse maximale du modèle dans le quota "tokens par minute" du free tier :
+# la requête était refusée d'emblée (erreur 413 "Request too large ... TPM"),
+# puis réessayée, d'où des latences de 60 à 110 s et des réponses manquantes
+# dans src/evaluation/eval_qa.py. 2048 tokens suffisent largement pour une
+# réponse chiffrée avec sa source (raisonnement interne du modèle compris).
+_model = ChatGroq(
+    model=MODEL,
+    api_key=os.environ.get("GROQ_API_KEY"),
+    max_tokens=1024,
+    max_retries=2,
+)
+
+# Garde-fou contre les boucles d'appels d'outils. Mesuré avec
+# src/evaluation/eval_qa.py : sur "total des actifs" (Q06), l'agent rappelait
+# get_context encore et encore ; chaque appel ajoute ~5 passages au prompt
+# jusqu'à dépasser la limite de Groq (erreur 413). Un appel d'outil = 2 étapes
+# du graphe (modèle puis outil) : 8 étapes laissent environ 3 appels d'outils.
+AGENT_CONFIG = {"recursion_limit": 8}
+
+LIMIT_MESSAGE = (
+    "Je n'ai pas trouvé l'information de façon fiable dans les rapports indexés "
+    "après plusieurs recherches. Reformule la question avec le terme exact du "
+    "rapport (ex: « total des actifs », « résultat de l'exercice »)."
+)
 
 _agent = create_agent(
     model=_model,
@@ -54,7 +86,10 @@ _agent = create_agent(
 
 
 def answer(question: str) -> str:
-    result = _agent.invoke({"messages": [{"role": "user", "content": question}]})
+    try:
+        result = _agent.invoke({"messages": [{"role": "user", "content": question}]}, config=AGENT_CONFIG)
+    except GraphRecursionError:
+        return LIMIT_MESSAGE
     return result["messages"][-1].content
 
 
