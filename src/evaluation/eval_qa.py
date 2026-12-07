@@ -107,6 +107,8 @@ def pct(x: float) -> str:
 def eval_retrieval(golden: list[dict], k: int = 5) -> dict:
     from src.rag.retriever import retrieve
 
+    # Les questions hors périmètre (sans page attendue) ne testent pas le retrieval.
+    golden = [g for g in golden if g["expected_pages"]]
     rows, ranks = [], []
     for item in golden:
         hits = retrieve(item["question"], k=k, source_filter=item["company"])
@@ -239,7 +241,9 @@ def eval_agent(golden: list[dict], pause: float = 6.0) -> dict:
                 break
         latency = time.perf_counter() - start
         correct = answer_is_correct(answer, item["expected"])
-        rows.append((item["id"], item["question"], correct, item["expected_tool"] in tools,
+        # "aucun" : question hors périmètre, l'agent doit se présenter sans appeler d'outil
+        tool_ok = (not tools) if item["expected_tool"] == "aucun" else item["expected_tool"] in tools
+        rows.append((item["id"], item["question"], correct, tool_ok,
                      ", ".join(tools) or "-", latency, answer))
         status = "ERR" if answer.startswith("ERREUR API") else ("OK " if correct else "KO ")
         print(f"  [{status}] {item['id']} ({latency:.1f}s) outils={tools}")

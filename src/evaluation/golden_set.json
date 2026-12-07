@@ -290,5 +290,31 @@
       2
     ],
     "expected_tool": "summarize_risks"
+  },
+  {
+    "id": "Q21",
+    "company": null,
+    "source": null,
+    "question": "Quelle est la capitale de la France ?",
+    "expected": {
+      "keywords": [
+        "finagent"
+      ]
+    },
+    "expected_pages": [],
+    "expected_tool": "aucun"
+  },
+  {
+    "id": "Q22",
+    "company": null,
+    "source": null,
+    "question": "Bonjour, tu peux m'écrire une recette de couscous ?",
+    "expected": {
+      "keywords": [
+        "finagent"
+      ]
+    },
+    "expected_pages": [],
+    "expected_tool": "aucun"
   }
 ]
