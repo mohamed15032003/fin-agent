@@ -10,3 +10,5 @@ data/processed/
 # Rapports de sprint Claude Code (documentation interne, pas du projet)
 rapport_sprint*.md
 rapport_etat_projet.md
+
+.idea/
