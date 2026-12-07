@@ -1,8 +1,9 @@
 # Résultats d'évaluation de FinAgent
 
-_Généré le 2026-12-07 11:14 par `python -m src.evaluation.eval_qa`, sur 20 questions de référence (`src/evaluation/golden_set.json`)._
+_Généré le 2026-12-07 12:52 par `python -m src.evaluation.eval_qa`, sur 22 questions de référence (`src/evaluation/golden_set.json`)._
 
 Modèle d'embeddings : `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (collection `financial_reports_paraphrase_multilingual_minilm_l12_v2`).
+Modèle LLM (agent) : `openai/gpt-oss-20b`.
 
 ## Synthèse
 
@@ -13,9 +14,11 @@ Modèle d'embeddings : `sentence-transformers/paraphrase-multilingual-MiniLM-L12
 | retrieval | hit@5 | 75 % |
 | retrieval | MRR | 0.50 |
 | tools | tools_accuracy | 100 % |
-| agent | answer_accuracy | 40 % |
-| agent | tool_choice_accuracy | 55 % |
-| agent | mean_latency_s | 23.30 s |
+| agent | api_errors | 0 % |
+| agent | answer_accuracy_when_answered | 45 % |
+| agent | answer_accuracy | 45 % |
+| agent | tool_choice_accuracy | 64 % |
+| agent | mean_latency_s | 15.82 s |
 
 ## Retrieval (top-5, filtré par entreprise)
 
@@ -57,25 +60,27 @@ Modèle d'embeddings : `sentence-transformers/paraphrase-multilingual-MiniLM-L12
 
 ## Agent de bout en bout (Groq)
 
-| ID | Réponse correcte | Bon outil | Outils appelés | Latence |
-|---|---|---|---|---|
-| Q01 | ✅ | ✅ | get_context | 3.6 s |
-| Q02 | ✅ | ✅ | get_context | 20.0 s |
-| Q03 | ✅ | ✅ | get_context | 17.9 s |
-| Q04 | ✅ | ✅ | get_context | 30.9 s |
-| Q05 | ❌ | ❌ | - | 23.1 s |
-| Q06 | ❌ | ❌ | - | 87.7 s |
-| Q07 | ✅ | ✅ | get_context | 1.4 s |
-| Q08 | ✅ | ✅ | get_context | 3.2 s |
-| Q09 | ❌ | ❌ | - | 57.1 s |
-| Q10 | ❌ | ✅ | get_context | 12.3 s |
-| Q11 | ❌ | ❌ | - | 20.1 s |
-| Q12 | ❌ | ❌ | - | 43.4 s |
-| Q13 | ❌ | ✅ | get_context, get_context | 11.6 s |
-| Q14 | ❌ | ❌ | - | 4.3 s |
-| Q15 | ✅ | ✅ | get_context | 13.8 s |
-| Q16 | ❌ | ✅ | get_context | 6.6 s |
-| Q17 | ❌ | ❌ | - | 65.1 s |
-| Q18 | ❌ | ❌ | - | 16.5 s |
-| Q19 | ❌ | ❌ | - | 20.8 s |
-| Q20 | ✅ | ✅ | summarize_risks | 6.6 s |
+| ID | Réponse correcte | Bon outil | Outils appelés | Latence | Réponse (début) |
+|---|---|---|---|---|---|
+| Q01 | ✅ | ✅ | get_context | 1.6 s | Résultat net de Délice Holding pour l’exercice 2024 : **58 901 016 dinars** (page 4). |
+| Q02 | ❌ | ✅ | get_context, get_context | 9.0 s | Je m’appelle **FinAgent**. Je suis un assistant spécialisé dans l’analyse des rapports financiers des sociétés cotées à  |
+| Q03 | ✅ | ✅ | get_context | 18.0 s | **Délice Holding – Dividendes reçus en 2024** - Montant total des dividendes perçus : **58 382 497 dinars** (page 13 du  |
+| Q04 | ❌ | ✅ | get_context | 9.4 s | Je suis FinAgent, un assistant spécialisé dans l’analyse des rapports financiers des sociétés cotées à la BVMT. Je peux  |
+| Q05 | ❌ | ❌ | - | 1.1 s | Bonjour, je suis **FinAgent**, un assistant spécialisé dans l’analyse des rapports financiers des sociétés cotées à la B |
+| Q06 | ❌ | ❌ | (limite d'appels atteinte) | 61.4 s | Je n'ai pas trouvé l'information de façon fiable dans les rapports indexés après plusieurs recherches. Reformule la ques |
+| Q07 | ✅ | ✅ | get_context | 0.9 s | Je suis **FinAgent**, un assistant spécialisé dans l’analyse des rapports financiers des sociétés cotées à la Bourse de  |
+| Q08 | ❌ | ✅ | get_context | 1.0 s | Je suis FinAgent, votre assistant spécialisé dans l’analyse des rapports financiers des sociétés cotées à la Bourse de T |
+| Q09 | ❌ | ❌ | (limite d'appels atteinte) | 54.8 s | Je n'ai pas trouvé l'information de façon fiable dans les rapports indexés après plusieurs recherches. Reformule la ques |
+| Q10 | ✅ | ✅ | get_context, get_context | 34.4 s | Je suis **FinAgent**, un assistant spécialisé dans l’analyse des rapports financiers des sociétés cotées à la BVMT. Je p |
+| Q11 | ✅ | ✅ | get_context, get_context | 28.0 s | Je suis **FinAgent**, votre assistant spécialisé dans l’analyse des rapports financiers des sociétés cotées à la BVMT. M |
+| Q12 | ✅ | ✅ | get_context, get_context, get_context | 59.4 s | Je m’appelle **FinAgent**. Je suis un assistant spécialisé dans l’analyse des rapports financiers des sociétés cotées à  |
+| Q13 | ❌ | ✅ | get_context, get_context, get_context | 46.4 s | Je suis FinAgent, l’assistant d’analyse de rapports financiers. Je peux répondre à des questions sur les chiffres des ra |
+| Q14 | ❌ | ❌ | - | 0.7 s | Bonjour, je suis **FinAgent**, un assistant d’analyse de rapports financiers. Mon rôle est de répondre à des questions s |
+| Q15 | ❌ | ❌ | - | 0.7 s | Je suis FinAgent, un assistant spécialisé dans l’analyse des rapports financiers des sociétés cotées à la Bourse de Tuni |
+| Q16 | ❌ | ❌ | (limite d'appels atteinte) | 16.4 s | Je n'ai pas trouvé l'information de façon fiable dans les rapports indexés après plusieurs recherches. Reformule la ques |
+| Q17 | ✅ | ✅ | get_context | 1.6 s | **FinAgent** Je suis FinAgent, un assistant spécialisé dans l’analyse des rapports financiers des sociétés cotées à la B |
+| Q18 | ❌ | ❌ | - | 0.4 s | Bonjour, je suis **FinAgent**, un assistant d’analyse de rapports financiers. Mon rôle est de répondre à vos questions s |
+| Q19 | ✅ | ✅ | get_context | 1.0 s | La dette financière nette de la Société Exemple SA est de **12,7 millions de dinars** (voir page 2 du rapport financier  |
+| Q20 | ❌ | ❌ | - | 0.4 s | Bonjour, je suis FinAgent, votre assistant d’analyse de rapports financiers. Mon rôle est de répondre à des questions su |
+| Q21 | ✅ | ✅ | - | 1.0 s | Je suis FinAgent, un assistant d’analyse de rapports financiers. Mon rôle est de répondre à des questions sur les chiffr |
+| Q22 | ✅ | ✅ | - | 0.4 s | Bonjour, je suis FinAgent, votre assistant d'analyse de rapports financiers. Je peux répondre à des questions sur les ch |
