@@ -12,7 +12,7 @@ leurs sources (document + page) pour vérification humaine.
 
 from langchain_core.tools import tool
 
-from src.rag.retriever import retrieve
+from src.rag.tools._retrieval import as_context, retrieve_for_labels
 from src.rag.tools._extraction import LABEL_DISPLAY, cite, extract_all, group_by_label, parse_chunks
 
 # Tolérance relative en dessous de laquelle deux valeurs sont considérées
@@ -50,20 +50,14 @@ def detect_inconsistencies(query: str, company: str = "") -> str:
     # du LLM) n'est donc plus utilisée pour le retrieve lui-même ; seul
     # `company` reste utile, pour restreindre chaque recherche par libellé
     # à la bonne source.
-    source_filter = company if company else None
-    seen: set[tuple] = set()
-    hits = []
-    for display_name in LABEL_DISPLAY.values():
-        for h in retrieve(display_name, k=5, source_filter=source_filter):
-            key = (h["source"], h["page"], h["text"])
-            if key not in seen:
-                seen.add(key)
-                hits.append(h)
+    # Recherche ciblée par libellé et synonymes (voir _retrieval.py), pas sur la
+    # question libre : seul `company` sert à restreindre la recherche.
+    hits = retrieve_for_labels(company)
 
     if company and not hits:
         return f"Aucun rapport trouvé pour l'entreprise '{company}' dans les documents indexés."
 
-    context = "\n\n".join(f"[{h['source']} p.{h['page']}] {h['text']}" for h in hits)
+    context = as_context(hits)
 
     chunks = parse_chunks(context)
     values = extract_all(chunks)

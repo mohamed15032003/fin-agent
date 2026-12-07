@@ -24,6 +24,7 @@ mcp>=2.0
 
 # Evaluation
 pandas
+pytest
 
 # Tests / dev
 reportlab  # génère le PDF d'exemple dans tests/make_sample_pdf.py

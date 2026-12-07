@@ -5,32 +5,19 @@ Usage:
     python -m src.ingestion.indexer
 """
 
-import functools
 import glob
 import os
 
 import chromadb
-from chromadb.utils import embedding_functions
 
 from src.ingestion.chunker import chunk_pages
 from src.ingestion.pdf_parser import extract_text_by_page
 
+# Même modèle, même collection et même dossier que le retriever (une seule source
+# de vérité) : modèle configurable via la variable d'environnement EMBEDDING_MODEL.
+from src.rag.retriever import COLLECTION_NAME, EMBEDDING_MODEL, PERSIST_DIR, get_embedding_fn
+
 RAW_DIR = os.path.join("data", "raw")
-PERSIST_DIR = os.environ.get("CHROMA_PERSIST_DIR", "./data/processed/chroma")
-COLLECTION_NAME = "financial_reports"
-
-
-# TODO (semaine 1): évaluer un modèle d'embeddings mieux adapté au français/finance
-# si les rapports BVMT sont en français (ex: modèle multilingue sentence-transformers).
-#
-# Chargé paresseusement (lazy) via cette fonction plutôt qu'au niveau du module :
-# le premier appel télécharge le modèle depuis huggingface.co (connexion internet
-# requise, une seule fois — le modèle est ensuite mis en cache localement). Le
-# charger au niveau module forcerait cet appel réseau dès qu'on importe ce
-# fichier, y compris pour des tests qui n'en ont pas besoin.
-@functools.lru_cache(maxsize=1)
-def get_embedding_fn():
-    return embedding_functions.SentenceTransformerEmbeddingFunction(model_name="all-MiniLM-L6-v2")
 
 
 def build_index() -> None:
@@ -46,7 +33,7 @@ def build_index() -> None:
 
     doc_id = 0
     for pdf_path in pdf_paths:
-        print(f"Traitement: {pdf_path}")
+        print(f"Traitement: {pdf_path} (modèle {EMBEDDING_MODEL}, collection {COLLECTION_NAME})")
         pages = extract_text_by_page(pdf_path)
         chunks = chunk_pages(pages, source=os.path.basename(pdf_path))
 

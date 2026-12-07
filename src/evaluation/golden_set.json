@@ -1,0 +1,294 @@
+[
+  {
+    "id": "Q01",
+    "company": "Délice Holding",
+    "source": "delice_holding_2024.pdf",
+    "question": "Quel est le résultat net de Délice Holding pour l'exercice 2024 ?",
+    "expected": {
+      "number": 58901016
+    },
+    "expected_pages": [
+      2,
+      3,
+      4,
+      10,
+      11,
+      18
+    ],
+    "expected_tool": "get_context"
+  },
+  {
+    "id": "Q02",
+    "company": "Délice Holding",
+    "source": "delice_holding_2024.pdf",
+    "question": "Quel est le total des produits d'exploitation de Délice Holding en 2024 ?",
+    "expected": {
+      "number": 61732497
+    },
+    "expected_pages": [
+      3
+    ],
+    "expected_tool": "get_context"
+  },
+  {
+    "id": "Q03",
+    "company": "Délice Holding",
+    "source": "delice_holding_2024.pdf",
+    "question": "Combien Délice Holding a-t-elle perçu de dividendes en 2024 ?",
+    "expected": {
+      "number": 58382497
+    },
+    "expected_pages": [
+      3,
+      13
+    ],
+    "expected_tool": "get_context"
+  },
+  {
+    "id": "Q04",
+    "company": "Délice Holding",
+    "source": "delice_holding_2024.pdf",
+    "question": "Quel est le montant des management fees de Délice Holding en 2024 ?",
+    "expected": {
+      "number": 3350000
+    },
+    "expected_pages": [
+      3,
+      13
+    ],
+    "expected_tool": "get_context"
+  },
+  {
+    "id": "Q05",
+    "company": "Délice Holding",
+    "source": "delice_holding_2024.pdf",
+    "question": "À combien s'élèvent les capitaux propres avant affectation de Délice Holding au 31/12/2024 ?",
+    "expected": {
+      "number": 621435474
+    },
+    "expected_pages": [
+      2,
+      10,
+      11
+    ],
+    "expected_tool": "get_context"
+  },
+  {
+    "id": "Q06",
+    "company": "Délice Holding",
+    "source": "delice_holding_2024.pdf",
+    "question": "Quel est le total des actifs de Délice Holding au 31 décembre 2024 ?",
+    "expected": {
+      "number": 623715162
+    },
+    "expected_pages": [
+      2,
+      18
+    ],
+    "expected_tool": "get_context"
+  },
+  {
+    "id": "Q07",
+    "company": "Délice Holding",
+    "source": "delice_holding_2024.pdf",
+    "question": "Quel est le capital social de Délice Holding ?",
+    "expected": {
+      "number": 549072620
+    },
+    "expected_pages": [
+      2,
+      10,
+      11
+    ],
+    "expected_tool": "get_context"
+  },
+  {
+    "id": "Q08",
+    "company": "Délice Holding",
+    "source": "delice_holding_2024.pdf",
+    "question": "Quelle est la valeur des immobilisations financières de Délice Holding en 2024 ?",
+    "expected": {
+      "number": 573173188
+    },
+    "expected_pages": [
+      2,
+      7,
+      18
+    ],
+    "expected_tool": "get_context"
+  },
+  {
+    "id": "Q09",
+    "company": "Délice Holding",
+    "source": "delice_holding_2024.pdf",
+    "question": "Quel est le montant de la trésorerie de Délice Holding à la clôture de l'exercice 2024 ?",
+    "expected": {
+      "number": 877781
+    },
+    "expected_pages": [
+      2,
+      4,
+      9
+    ],
+    "expected_tool": "get_context"
+  },
+  {
+    "id": "Q10",
+    "company": "Délice Holding",
+    "source": "delice_holding_2024.pdf",
+    "question": "Quel montant de dividendes Délice Holding a-t-elle distribué en 2024 (flux de financement) ?",
+    "expected": {
+      "number": 32944357
+    },
+    "expected_pages": [
+      4,
+      11
+    ],
+    "expected_tool": "get_context"
+  },
+  {
+    "id": "Q11",
+    "company": "Délice Holding",
+    "source": "delice_holding_2024.pdf",
+    "question": "Quel est le solde des placements financiers de Délice Holding au 31/12/2024 ?",
+    "expected": {
+      "number": 12914633
+    },
+    "expected_pages": [
+      2,
+      9
+    ],
+    "expected_tool": "get_context"
+  },
+  {
+    "id": "Q12",
+    "company": "Délice Holding",
+    "source": "delice_holding_2024.pdf",
+    "question": "Quel était le résultat net de Délice Holding en 2023 ?",
+    "expected": {
+      "number": 34430924
+    },
+    "expected_pages": [
+      2,
+      3,
+      4,
+      10,
+      11
+    ],
+    "expected_tool": "get_context"
+  },
+  {
+    "id": "Q13",
+    "company": "Délice Holding",
+    "source": "delice_holding_2024.pdf",
+    "question": "Quelles sont les charges de personnel de Délice Holding en 2024 ?",
+    "expected": {
+      "number": 2058078
+    },
+    "expected_pages": [
+      3,
+      14
+    ],
+    "expected_tool": "get_context"
+  },
+  {
+    "id": "Q14",
+    "company": "Délice Holding",
+    "source": "delice_holding_2024.pdf",
+    "question": "Quel est le résultat par action de Délice Holding en 2024 ?",
+    "expected": {
+      "number": 1.073
+    },
+    "expected_pages": [
+      10
+    ],
+    "expected_tool": "get_context"
+  },
+  {
+    "id": "Q15",
+    "company": "Délice Holding",
+    "source": "delice_holding_2024.pdf",
+    "question": "Quand la société Délice Holding a-t-elle été constituée ?",
+    "expected": {
+      "keywords": [
+        "2013"
+      ]
+    },
+    "expected_pages": [
+      5
+    ],
+    "expected_tool": "get_context"
+  },
+  {
+    "id": "Q16",
+    "company": "Délice Holding",
+    "source": "delice_holding_2024.pdf",
+    "question": "Selon quel référentiel comptable les états financiers de Délice Holding sont-ils établis ?",
+    "expected": {
+      "keywords": [
+        "systeme comptable tunisien"
+      ]
+    },
+    "expected_pages": [
+      6
+    ],
+    "expected_tool": "get_context"
+  },
+  {
+    "id": "Q17",
+    "company": "Délice Holding",
+    "source": "delice_holding_2024.pdf",
+    "question": "Quelle est la participation de Délice Holding dans la société STIAL (pourcentage de détention) ?",
+    "expected": {
+      "number": 43.01
+    },
+    "expected_pages": [
+      7
+    ],
+    "expected_tool": "get_context"
+  },
+  {
+    "id": "Q18",
+    "company": "Société Exemple SA",
+    "source": "exemple_rapport_test.pdf",
+    "question": "Quel est le chiffre d'affaires 2025 de la Société Exemple SA ?",
+    "expected": {
+      "number": 45200000,
+      "tol": 0.001
+    },
+    "expected_pages": [
+      1
+    ],
+    "expected_tool": "get_context"
+  },
+  {
+    "id": "Q19",
+    "company": "Société Exemple SA",
+    "source": "exemple_rapport_test.pdf",
+    "question": "Quelle est la dette financière nette de la Société Exemple SA ?",
+    "expected": {
+      "number": 12700000
+    },
+    "expected_pages": [
+      2
+    ],
+    "expected_tool": "get_context"
+  },
+  {
+    "id": "Q20",
+    "company": "Société Exemple SA",
+    "source": "exemple_rapport_test.pdf",
+    "question": "Quels sont les principaux facteurs de risque de la Société Exemple SA ?",
+    "expected": {
+      "keywords": [
+        "change",
+        "concentration",
+        "reglementaire"
+      ]
+    },
+    "expected_pages": [
+      2
+    ],
+    "expected_tool": "summarize_risks"
+  }
+]

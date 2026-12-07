@@ -15,8 +15,15 @@ cas, vérifier d'abord la cohérence des données sources.
 
 from langchain_core.tools import tool
 
-from src.rag.retriever import retrieve
-from src.rag.tools._extraction import LABEL_DISPLAY, cite, extract_all, group_by_label, parse_chunks
+from src.rag.tools._retrieval import as_context, retrieve_for_labels
+from src.rag.tools._extraction import (
+    PASSIF_COURANT_COMPONENTS,
+    ExtractedValue,
+    cite,
+    extract_all,
+    group_by_label,
+    parse_chunks,
+)
 
 # Chaque ratio: (nom affiché, formule texte, labels requis, fonction de calcul)
 _RATIO_DEFINITIONS = [
@@ -75,20 +82,14 @@ def compute_ratios(query: str, company: str = "") -> str:
     # donc plus utilisée pour le retrieve lui-même ; seul `company` reste
     # utile, pour restreindre chaque recherche par libellé à la bonne
     # source.
-    source_filter = company if company else None
-    seen: set[tuple] = set()
-    hits = []
-    for display_name in LABEL_DISPLAY.values():
-        for h in retrieve(display_name, k=5, source_filter=source_filter):
-            key = (h["source"], h["page"], h["text"])
-            if key not in seen:
-                seen.add(key)
-                hits.append(h)
+    # Recherche ciblée par libellé et synonymes (voir _retrieval.py), pas sur la
+    # question libre : seul `company` sert à restreindre la recherche.
+    hits = retrieve_for_labels(company)
 
     if company and not hits:
         return f"Aucun rapport trouvé pour l'entreprise '{company}' dans les documents indexés."
 
-    context = "\n\n".join(f"[{h['source']} p.{h['page']}] {h['text']}" for h in hits)
+    context = as_context(hits)
 
     chunks = parse_chunks(context)
     values = extract_all(chunks)
@@ -103,6 +104,21 @@ def compute_ratios(query: str, company: str = "") -> str:
 
     # Une valeur représentative par libellé (la première trouvée).
     picked = {label: matches[0] for label, matches in grouped.items()}
+
+    # Pas de ligne "Total des passifs courants" (cas du bilan Délice Holding 2024) :
+    # on le reconstitue en additionnant ses composantes, en le disant clairement.
+    if "passif_circulant" not in picked:
+        parts = [picked[l] for l in PASSIF_COURANT_COMPONENTS if l in picked]
+        if parts:
+            total = sum(p.value for p in parts)
+            picked["passif_circulant"] = ExtractedValue(
+                label="passif_circulant",
+                value=total,
+                raw="Passifs courants reconstitués = " + " + ".join(p.raw for p in parts),
+                source=parts[0].source,
+                page=parts[0].page,
+            )
+            grouped["passif_circulant"] = [picked["passif_circulant"]]
 
     lines = []
     for name, formula, required_labels, calc_fn, unit in _RATIO_DEFINITIONS:

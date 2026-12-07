@@ -11,14 +11,27 @@ import chromadb
 from chromadb.utils import embedding_functions
 
 PERSIST_DIR = os.environ.get("CHROMA_PERSIST_DIR", "./data/processed/chroma")
-COLLECTION_NAME = "financial_reports"
+# Modèle d'embeddings, configurable via la variable d'environnement EMBEDDING_MODEL
+# pour comparer plusieurs modèles avec src/evaluation/eval_qa.py sans toucher au code.
+# Défaut : modèle multilingue. all-MiniLM-L6-v2 (anglais) ne retrouvait le bon
+# passage dans le top-5 que pour 40 % des questions de référence, contre 75 %
+# pour ce modèle, sur des rapports en français (voir docs/evaluation_results_*.md).
+DEFAULT_EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL)
+
+# Une collection par modèle : des vecteurs produits par deux modèles différents ne
+# sont pas comparables (même s'ils ont la même dimension, 384 ici, ce qui rendrait
+# l'erreur silencieuse), on ne doit jamais les mélanger dans le même index.
+MODEL_SLUG = re.sub(r"[^a-zA-Z0-9]+", "_", EMBEDDING_MODEL.split("/")[-1]).strip("_").lower()
+COLLECTION_NAME = f"financial_reports_{MODEL_SLUG}"
 
 
-# Chargé paresseusement (voir la même remarque dans src/ingestion/indexer.py) :
-# évite de déclencher un téléchargement réseau simplement en important ce module.
+# Chargé paresseusement : le premier appel télécharge le modèle depuis
+# huggingface.co (une seule fois, ensuite en cache). Le charger à l'import
+# déclencherait ce téléchargement même pour des tests qui n'en ont pas besoin.
 @functools.lru_cache(maxsize=1)
 def get_embedding_fn():
-    return embedding_functions.SentenceTransformerEmbeddingFunction(model_name="all-MiniLM-L6-v2")
+    return embedding_functions.SentenceTransformerEmbeddingFunction(model_name=EMBEDDING_MODEL)
 
 
 def _normalize(text: str) -> str:
@@ -91,6 +104,22 @@ def retrieve(query: str, k: int = 5, source_filter: str | None = None) -> list[d
 
     return hits[:k]
 
+
+
+def all_chunks(source_filter: str) -> list[dict]:
+    """Tous les chunks indexés d'un document (pas de recherche vectorielle).
+    Sert au repli lexical des outils de calcul (voir src/rag/tools/_retrieval.py)
+    quand la recherche par similarité n'a ramené aucune ligne pour un libellé."""
+    client = chromadb.PersistentClient(path=PERSIST_DIR)
+    collection = client.get_or_create_collection(
+        COLLECTION_NAME, embedding_function=get_embedding_fn()
+    )
+    data = collection.get(include=["documents", "metadatas"])
+    return [
+        {"text": doc, "source": meta.get("source"), "page": meta.get("page"), "score": None}
+        for doc, meta in zip(data["documents"], data["metadatas"])
+        if meta.get("source") and _matches_source(meta["source"], source_filter)
+    ]
 
 if __name__ == "__main__":
     import sys

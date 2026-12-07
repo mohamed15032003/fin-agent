@@ -73,7 +73,16 @@ LABEL_PATTERNS: dict[str, str] = {
     # total, la prendre donnerait un ratio de liquidité faux (21x au lieu de ~30x).
     "actif_circulant": r"total\s+des\s+actifs?\s+courants?|actifs?\s+circulants?",
     "passif_circulant": r"total\s+des\s+passifs?\s+courants?|passifs?\s+circulants?|dettes?\s+(?:à|a)\s+court\s+terme",
+    # Composantes des passifs courants du SCF tunisien. Certains bilans (ex: Délice
+    # Holding 2024) ne donnent PAS de ligne "Total des passifs courants" : on
+    # reconstitue alors le total en additionnant ces lignes (voir ratios.py).
+    "pc_fournisseurs": r"fournisseurs\s+et\s+comptes?\s+rattach[ée]s",
+    "pc_autres": r"autres\s+passifs\s+courants",
+    "pc_concours_bancaires": r"concours\s+bancaires(?:\s+et\s+autres\s+passifs\s+financiers)?",
 }
+
+# Composantes additionnées quand aucun total des passifs courants n'est trouvé.
+PASSIF_COURANT_COMPONENTS = ("pc_fournisseurs", "pc_autres", "pc_concours_bancaires")
 
 # Libellé lisible pour l'affichage des résultats.
 LABEL_DISPLAY = {
@@ -84,6 +93,22 @@ LABEL_DISPLAY = {
     "total_bilan": "Total du bilan",
     "actif_circulant": "Actif circulant",
     "passif_circulant": "Passif circulant",
+    "pc_fournisseurs": "Fournisseurs et comptes rattachés",
+    "pc_autres": "Autres passifs courants",
+    "pc_concours_bancaires": "Concours bancaires",
+}
+
+# Requêtes de recherche supplémentaires par libellé. Le nom affiché seul ne
+# suffit pas : une holding n'a pas de "chiffre d'affaires" mais un "total des
+# produits d'exploitation". Mesuré avec src/evaluation/eval_qa.py : sans ce
+# synonyme, la marge nette de Délice Holding n'était trouvée qu'avec un seul
+# des deux modèles d'embeddings testés, par chance.
+LABEL_SEARCH_QUERIES = {
+    "chiffre_affaires": ["Total des produits d'exploitation"],
+    "resultat_net": ["Résultat de l'exercice", "État de résultat"],
+    "capitaux_propres": ["Total des capitaux propres avant affectation"],
+    "actif_circulant": ["Bilan total des actifs courants"],
+    "passif_circulant": ["Bilan passifs courants"],
 }
 
 # Nombre français ou anglais : "45,2" / "45.2" / "1 234,5", suivi
@@ -207,6 +232,13 @@ def _is_heading_only(text: str, end: int) -> bool:
     return False
 
 
+# Renvoi à une note de l'état des flux de trésorerie ("Autres passifs courants  F-1
+# 197 268") : le montant qui suit est une VARIATION de l'exercice, pas un solde.
+# Sans ce filtre, la variation était comparée au solde du bilan (1 637 294) et
+# signalée à tort comme une incohérence.
+_FLOW_NOTE_RE = re.compile(r"\s*F-\d")
+
+
 _NOTE_REF_LINE_RE = re.compile(r"^[A-Za-z]-\d+$|^note$", re.IGNORECASE)
 
 
@@ -236,6 +268,8 @@ def extract_labeled_values(chunk: Chunk, window: int = 100) -> list[ExtractedVal
                 continue
             window_start = label_match.end()
             snippet = text[window_start : window_start + window]
+            if _FLOW_NOTE_RE.match(snippet):
+                continue
             number_match = _best_number_in_snippet(snippet)
             if number_match is None:
                 continue
