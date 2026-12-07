@@ -1,6 +1,6 @@
 # Résultats d'évaluation de FinAgent
 
-_Généré le 2026-12-07 10:56 par `python -m src.evaluation.eval_qa`, sur 20 questions de référence (`src/evaluation/golden_set.json`)._
+_Généré le 2026-12-07 11:14 par `python -m src.evaluation.eval_qa`, sur 20 questions de référence (`src/evaluation/golden_set.json`)._
 
 Modèle d'embeddings : `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (collection `financial_reports_paraphrase_multilingual_minilm_l12_v2`).
 
@@ -13,6 +13,9 @@ Modèle d'embeddings : `sentence-transformers/paraphrase-multilingual-MiniLM-L12
 | retrieval | hit@5 | 75 % |
 | retrieval | MRR | 0.50 |
 | tools | tools_accuracy | 100 % |
+| agent | answer_accuracy | 40 % |
+| agent | tool_choice_accuracy | 55 % |
+| agent | mean_latency_s | 23.30 s |
 
 ## Retrieval (top-5, filtré par entreprise)
 
@@ -51,3 +54,28 @@ Modèle d'embeddings : `sentence-transformers/paraphrase-multilingual-MiniLM-L12
 | ratio | Société Exemple SA | Ratio d'endettement | 0.39 | 0.39 | ✅ |
 | incohérence | Société Exemple SA | Chiffre d'affaires | signale « Chiffre d'affaires » | signalé | ✅ |
 | incohérence | Délice Holding | - | aucune | aucune | ✅ |
+
+## Agent de bout en bout (Groq)
+
+| ID | Réponse correcte | Bon outil | Outils appelés | Latence |
+|---|---|---|---|---|
+| Q01 | ✅ | ✅ | get_context | 3.6 s |
+| Q02 | ✅ | ✅ | get_context | 20.0 s |
+| Q03 | ✅ | ✅ | get_context | 17.9 s |
+| Q04 | ✅ | ✅ | get_context | 30.9 s |
+| Q05 | ❌ | ❌ | - | 23.1 s |
+| Q06 | ❌ | ❌ | - | 87.7 s |
+| Q07 | ✅ | ✅ | get_context | 1.4 s |
+| Q08 | ✅ | ✅ | get_context | 3.2 s |
+| Q09 | ❌ | ❌ | - | 57.1 s |
+| Q10 | ❌ | ✅ | get_context | 12.3 s |
+| Q11 | ❌ | ❌ | - | 20.1 s |
+| Q12 | ❌ | ❌ | - | 43.4 s |
+| Q13 | ❌ | ✅ | get_context, get_context | 11.6 s |
+| Q14 | ❌ | ❌ | - | 4.3 s |
+| Q15 | ✅ | ✅ | get_context | 13.8 s |
+| Q16 | ❌ | ✅ | get_context | 6.6 s |
+| Q17 | ❌ | ❌ | - | 65.1 s |
+| Q18 | ❌ | ❌ | - | 16.5 s |
+| Q19 | ❌ | ❌ | - | 20.8 s |
+| Q20 | ✅ | ✅ | summarize_risks | 6.6 s |
